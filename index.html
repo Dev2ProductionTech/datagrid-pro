@@ -107,6 +107,17 @@
         .add-row-btn { width: 100%; padding: 7px; border: 1px dashed var(--border); border-radius: 6px; background: transparent; color: var(--text-dim); font-size: 0.75rem; cursor: pointer; font-family: inherit; }
         .add-row-btn:hover { border-color: var(--accent); color: var(--accent); }
 
+        /* Add Row Modal */
+        .add-row-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .add-row-field { display: flex; flex-direction: column; gap: 4px; }
+        .add-row-field.full-width { grid-column: 1 / -1; }
+        .add-row-field label { font-size: 0.72rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.03em; }
+        .add-row-field input, .add-row-field select { padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.82rem; font-family: inherit; outline: none; transition: border-color 0.15s; }
+        .add-row-field input:focus, .add-row-field select:focus { border-color: var(--accent); }
+        .add-row-field input::placeholder { color: var(--text-dim); }
+        .modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 18px; border-top: 1px solid var(--border); }
+        .modal-footer .tb-btn { padding: 8px 20px; font-size: 0.78rem; }
+
         .footer-link { font-size: 0.68rem; color: var(--text-muted); text-decoration: none; }
         .footer-link:hover { color: var(--accent); }
     </style>
@@ -182,7 +193,22 @@
 
 <!-- ADD ROW BAR -->
 <div class="add-row-bar">
-    <button class="add-row-btn" onclick="addRow()">+ Add Row</button>
+    <button class="add-row-btn" onclick="showAddRowModal()">+ Add Row</button>
+</div>
+
+<!-- ADD ROW MODAL -->
+<div class="modal-overlay" id="addRowModal">
+    <div class="modal" style="width:560px;">
+        <div class="modal-header">
+            <h3>➕ Add New Row</h3>
+            <button class="modal-close" onclick="hideAddRowModal()">×</button>
+        </div>
+        <div class="modal-body" id="addRowFormBody"></div>
+        <div class="modal-footer">
+            <button class="tb-btn" onclick="hideAddRowModal()">Cancel</button>
+            <button class="tb-btn primary" onclick="submitAddRow()">Add Row</button>
+        </div>
+    </div>
 </div>
 
 <!-- STATUS BAR -->
@@ -520,18 +546,59 @@ function handleEditKey(e) {
 }
 
 // ─── Row / Column Operations ───
-function addRow() {
-    saveState();
-    const newRow = {};
+function showAddRowModal() {
+    const body = document.getElementById('addRowFormBody');
+    let html = '<div class="add-row-form">';
     columns.forEach(c => {
-        if (c.type === 'number') newRow[c.id] = 0;
-        else newRow[c.id] = '';
+        if (c.id === 'id') return; // auto-generated
+        const inputId = 'addrow_' + c.id;
+        if (c.id === 'status') {
+            html += `<div class="add-row-field"><label>${c.name}</label><select id="${inputId}" class="tool-select" style="padding:8px 12px;font-size:0.82rem;background:var(--bg);border-radius:6px;"><option value="Active">Active</option><option value="On Leave">On Leave</option><option value="Remote">Remote</option><option value="Contract">Contract</option></select></div>`;
+        } else if (c.id === 'department') {
+            html += `<div class="add-row-field"><label>${c.name}</label><select id="${inputId}" class="tool-select" style="padding:8px 12px;font-size:0.82rem;background:var(--bg);border-radius:6px;">`;
+            DEPARTMENTS.forEach(d => html += `<option value="${d}">${d}</option>`);
+            html += '</select></div>';
+        } else if (c.type === 'number') {
+            html += `<div class="add-row-field"><label>${c.name}</label><input type="number" id="${inputId}" placeholder="Enter ${c.name.toLowerCase()}..."></div>`;
+        } else if (c.type === 'date') {
+            html += `<div class="add-row-field"><label>${c.name}</label><input type="date" id="${inputId}"></div>`;
+        } else {
+            html += `<div class="add-row-field"><label>${c.name}</label><input type="text" id="${inputId}" placeholder="Enter ${c.name.toLowerCase()}..."></div>`;
+        }
     });
-    newRow.id = data.length + 1;
+    html += '</div>';
+    body.innerHTML = html;
+    document.getElementById('addRowModal').classList.add('show');
+    // Focus first input
+    const firstInput = body.querySelector('input, select');
+    if (firstInput) setTimeout(() => firstInput.focus(), 100);
+}
+
+function hideAddRowModal() {
+    document.getElementById('addRowModal').classList.remove('show');
+}
+
+function submitAddRow() {
+    saveState();
+    const newRow = { id: data.length + 1 };
+    columns.forEach(c => {
+        if (c.id === 'id') return;
+        const el = document.getElementById('addrow_' + c.id);
+        if (!el) return;
+        if (c.type === 'number') {
+            newRow[c.id] = el.value ? parseFloat(el.value) : 0;
+        } else {
+            newRow[c.id] = el.value || '';
+        }
+    });
     data.push(newRow);
     applyFiltersAndSort(); renderTable();
+    hideAddRowModal();
     document.getElementById('statusInfo').textContent = 'Row added';
 }
+
+// Legacy: toolbar "+ Row" also opens modal
+function addRow() { showAddRowModal(); }
 
 function addColumn() {
     const name = prompt('Column name:', 'New Column');
